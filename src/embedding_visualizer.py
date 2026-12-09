@@ -16,10 +16,10 @@ class EmbeddingVisualizer:
         self.model_colors = {name: self.SERIES[i] for i, name in enumerate(model_names)}
         self.category_colors = {name: self.SERIES[i] for i, name in enumerate(category_names or [])}
 
-    def _style(self, fig, title, subtitle=None, height=480, legend=True):
+    def _style(self, fig, title, height=480, legend=True, subtitle=None):
         text = f"<b>{title}</b>" + (f"<br><span style='font-size:13px;color:{self.INK_2}'>{subtitle}</span>" if subtitle else "")
         fig.update_layout(
-            title=dict(text=text, x=0.01, xanchor="left", font=dict(size=18, color=self.INK)),
+            title=dict(text=text, x=0.01, xanchor="left", font=dict(size=16, color=self.INK)),
             template="plotly_white",
             font=dict(family="Inter, Segoe UI, Helvetica, Arial, sans-serif", size=13, color=self.INK),
             height=height,
@@ -42,7 +42,7 @@ class EmbeddingVisualizer:
             hovertemplate="%{y}: %{x:,} Q&A pairs<extra></extra>",
         ))
         fig.update_xaxes(title="Q&A pairs")
-        return self._style(fig, "What the knowledge corpus is about", "MedQuAD question types (NIH sources)", 560, False)
+        return self._style(fig, "Question types in MedQuAD", 560, False)
 
     def token_bars(self, words, phrases):
         fig = make_subplots(rows=1, cols=2, subplot_titles=("Top single tokens", "Top learned multi-word phrases"), horizontal_spacing=0.18)
@@ -53,7 +53,7 @@ class EmbeddingVisualizer:
                 hovertemplate="%{y}: %{x:,}<extra></extra>", showlegend=False,
             ), row=1, col=col)
         fig.update_annotations(font=dict(color=self.INK_2, size=14))
-        return self._style(fig, "Vocabulary after the normalization pipeline", "Counts after boilerplate removal, lemmatization and phrase detection", 560, False)
+        return self._style(fig, "Most frequent tokens and phrases after preprocessing", 560, False)
 
     def glove_loss(self, loss_history):
         epochs = np.arange(1, len(loss_history) + 1)
@@ -64,7 +64,7 @@ class EmbeddingVisualizer:
         ))
         fig.update_xaxes(title="Epoch")
         fig.update_yaxes(title="Mean weighted squared error")
-        return self._style(fig, "GloVe from scratch: training loss", "AdaGrad on the MedQuAD co-occurrence matrix", 420, False)
+        return self._style(fig, "GloVe training loss", 420, False)
 
     def cooccurrence_heatmap(self, glove, words):
         words = [w for w in words if w in glove.word_to_id]
@@ -78,7 +78,7 @@ class EmbeddingVisualizer:
         ))
         fig.update_yaxes(autorange="reversed", showgrid=False)
         fig.update_xaxes(tickangle=-45)
-        return self._style(fig, "The raw signal GloVe learns from", "Distance-weighted co-occurrence counts (window = 10) between selected medical terms", 620, False)
+        return self._style(fig, "Co-occurrence counts for some medical terms (log scale, window = 10)", 620, False)
 
     def similarity_strip(self, pair_frame):
         fig = go.Figure()
@@ -98,8 +98,7 @@ class EmbeddingVisualizer:
         fig.update_layout(boxmode="group")
         fig.update_xaxes(categoryorder="array", categoryarray=models)
         fig.update_yaxes(title="Cosine similarity")
-        return self._style(fig, "Do the embeddings separate related from unrelated medical terms?",
-                           "30 curated related pairs vs 30 unrelated pairs", 500)
+        return self._style(fig, "Cosine similarity of related vs unrelated word pairs", 500)
 
     def projection_grid(self, evaluator, frame, method="tsne", seed=42):
         names = list(evaluator.embeddings)
@@ -125,8 +124,7 @@ class EmbeddingVisualizer:
         fig.update_xaxes(showticklabels=False, showgrid=False, zeroline=False)
         fig.update_yaxes(showticklabels=False, showgrid=False, zeroline=False)
         fig.update_annotations(font=dict(color=self.INK, size=14))
-        fig = self._style(fig, "Where medical concepts land in each embedding space",
-                          f"{method.upper()} projection of {len(frame)} curated terms, coloured by true category", 460 * rows + 40)
+        fig = self._style(fig, f"{method.upper()} of {len(frame)} medical terms, coloured by category", 460 * rows + 40)
         fig.update_layout(legend=dict(orientation="h", yanchor="top", y=-0.03, xanchor="center", x=0.5),
                           margin=dict(b=90))
         return fig
@@ -140,8 +138,7 @@ class EmbeddingVisualizer:
         ticktext = [f"{w}  ·  {label_to_category[w]}" for w in fig.layout.yaxis.ticktext]
         fig.update_yaxes(ticktext=ticktext, tickfont=dict(size=10))
         fig.update_xaxes(title="Ward linkage distance")
-        return self._style(fig, f"Hierarchical clustering of medical terms ({model_name})",
-                           "Same idea as the Brown-corpus dendrogram in Part 1, but on learned embeddings", 1150, False)
+        return self._style(fig, f"Dendrogram of medical terms ({model_name}, Ward linkage)", 1150, False)
 
     def grouped_metric_bars(self, frame, metrics, title, subtitle, label_col="model", y_title="Score"):
         fig = go.Figure()
@@ -154,7 +151,7 @@ class EmbeddingVisualizer:
             ))
         fig.update_layout(barmode="group")
         fig.update_yaxes(title=y_title)
-        return self._style(fig, title, subtitle, 480)
+        return self._style(fig, title, 480, subtitle=subtitle)
 
     def hybrid_sweep(self, sweep):
         fig = go.Figure()
@@ -167,5 +164,4 @@ class EmbeddingVisualizer:
             ))
         fig.update_xaxes(title="Weight on the embedding score (0 = pure TF-IDF, 1 = pure embedding)", dtick=0.1)
         fig.update_yaxes(title="Mean reciprocal rank")
-        return self._style(fig, "How much should semantic search trust the embeddings?",
-                           "MRR on 1,000 held-out MedQuAD questions retrieving their own answer", 480)
+        return self._style(fig, "MRR vs weight given to the embedding score (1,000 questions)", 480)
